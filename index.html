@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="lv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Melnbalts Izvēles Rats</title>
+<style>
+  :root{ --size:360px; }
+  body{
+    font-family: system-ui, sans-serif;
+    display:flex;flex-direction:column;align-items:center;
+    gap:14px; padding:30px; color:#111;
+    margin:0; overflow:hidden;
+
+    /* Flat gray background */
+    background: #BFC1C2;
+    min-height:100vh;
+    position:relative;
+  }
+
+  /* Glass overlay */
+  .glass{
+    position: absolute;
+    top:0;left:0;width:100%;height:100%;
+    backdrop-filter: blur(15px) saturate(180%);
+    -webkit-backdrop-filter: blur(15px) saturate(180%);
+    background-color: rgba(255, 255, 255, 0.08);
+    z-index:0;
+  }
+
+  /* Falling flakes */
+  .flake{
+    position:fixed; top:-20px;
+    font-size:12px;
+    opacity:0.9;
+    animation: fall linear infinite;
+    pointer-events:none;
+    z-index:0;
+  }
+  @keyframes fall {
+    0%{ transform:translateY(-20px) rotate(0deg); opacity:0.9;}
+    100%{ transform:translateY(110vh) rotate(360deg); opacity:0;}
+  }
+
+  /* Wheel styling */
+  .wheel-wrap{ position:relative; width:var(--size); height:var(--size); z-index:1;}
+  .wheel{
+    width:100%;height:100%;border-radius:50%;
+    transform:rotate(0deg);
+    transition:transform 5s cubic-bezier(.08,.9,.2,1);
+    background:#fff;
+    box-shadow:0 8px 24px rgba(0,0,0,0.4);
+  }
+  .pointer{
+    position:absolute;top:-18px;left:50%;transform:translateX(-50%);
+    width:0;height:0;
+    border-left:18px solid transparent;
+    border-right:18px solid transparent;
+    border-bottom:26px solid red;
+    z-index:2;
+  }
+  .center{
+    position:absolute;width:28%;height:28%;border-radius:50%;
+    background:#f2f2f2;display:flex;align-items:center;justify-content:center;
+    top:36%;left:36%;box-shadow:0 2px 6px rgba(0,0,0,.2);
+  }
+  button{
+    padding:10px 16px;border:none;border-radius:999px;
+    background:#000;color:#fff;font-weight:bold;cursor:pointer;
+  }
+  .result{margin-top:8px;font-weight:600;z-index:1;position:relative;}
+  canvas.confetti{position:fixed;top:0;left:0;width:100%;height:100%;
+    pointer-events:none;z-index:10;}
+</style>
+</head>
+<body>
+<div class="glass"></div>
+
+<h2 style="z-index:1;position:relative;">Izvēlies ar ratu</h2>
+
+<div class="wheel-wrap">
+  <div class="pointer"></div>
+  <div id="wheel" class="wheel">
+    <svg viewBox="-1 -1 2 2" xmlns="http://www.w3.org/2000/svg">
+      <!-- Sectors -->
+      <path d="M0,0 L0,-1 A1,1 0 0,1 1,0 Z" fill="black"/>
+      <path d="M0,0 L1,0 A1,1 0 0,1 0,1 Z" fill="white"/>
+      <path d="M0,0 L0,1 A1,1 0 0,1 -1,0 Z" fill="black"/>
+      <path d="M0,0 L-1,0 A1,1 0 0,1 0,-1 Z" fill="white"/>
+
+      <!-- Arc paths -->
+      <defs>
+        <path id="arc-top" d="M0,-0.72 A0.72,0.72 0 0,1 0.72,0" fill="none"/>
+        <path id="arc-right" d="M0.72,0 A0.72,0.72 0 0,1 0,0.72" fill="none"/>
+        <path id="arc-bottom" d="M0,0.72 A0.72,0.72 0 0,1 -0.72,0" fill="none"/>
+        <path id="arc-left" d="M-0.72,0 A0.72,0.72 0 0,1 0,-0.72" fill="none"/>
+      </defs>
+
+      <!-- Curved labels -->
+      <text font-family="system-ui" font-size="0.08" font-weight="600" fill="white">
+        <textPath xlink:href="#arc-top" startOffset="50%" text-anchor="middle">
+          Loterijas biļete
+        </textPath>
+      </text>
+      <text font-family="system-ui" font-size="0.08" font-weight="600" fill="black">
+        <textPath xlink:href="#arc-right" startOffset="50%" text-anchor="middle">
+          Skaistuma vairošanai
+        </textPath>
+      </text>
+      <text font-family="system-ui" font-size="0.08" font-weight="600" fill="white">
+        <textPath xlink:href="#arc-bottom" startOffset="50%" text-anchor="middle">
+          Mājsaimniecībai
+        </textPath>
+      </text>
+      <text font-family="system-ui" font-size="0.08" font-weight="600" fill="black">
+        <textPath xlink:href="#arc-left" startOffset="50%" text-anchor="middle">
+          Garšīgs dzēriens
+        </textPath>
+      </text>
+    </svg>
+  </div>
+  <div class="center"><button id="spinBtn">GRIEZT</button></div>
+</div>
+
+<div id="result" class="result">Nospied "Griezt"</div>
+
+<canvas id="confettiCanvas" class="confetti"></canvas>
+
+<script>
+const wheel = document.getElementById('wheel');
+const spinBtn = document.getElementById('spinBtn');
+const resultEl = document.getElementById('result');
+let currentRotation = 0; let spinning = false;
+
+const labels = [
+  "Loterijas biļete",
+  "Skaistuma vairošanai",
+  "Mājsaimniecībai",
+  "Garšīgs dzēriens"
+];
+
+// Spin logic
+function spin(){
+  if(spinning) return;
+  spinning = true; spinBtn.disabled = true;
+  const extraSpins = 5 + Math.floor(Math.random()*3);
+  const randAngle = Math.random()*360;
+  const target = currentRotation + extraSpins*360 + randAngle;
+  wheel.style.transition = "transform 5s cubic-bezier(.08,.9,.2,1)";
+  wheel.style.transform = `rotate(${target}deg)`;
+  currentRotation = target;
+  wheel.addEventListener('transitionend', onEnd,{once:true});
+}
+
+function onEnd(){
+  spinning = false; spinBtn.disabled = false;
+  const angle = (currentRotation % 360 + 360)%360;
+  const sector = Math.floor((angle % 360)/90);
+  resultEl.textContent = "Rezultāts: "+labels[sector];
+  launchConfetti();
+}
+
+spinBtn.addEventListener('click', spin);
+
+// -------- Golden Confetti --------
+const confettiCanvas = document.getElementById('confettiCanvas');
+const ctx = confettiCanvas.getContext('2d');
+let confetti = [];
+function resize(){ confettiCanvas.width=window.innerWidth; confettiCanvas.height=window.innerHeight; }
+window.addEventListener('resize',resize); resize();
+
+function launchConfetti(){
+  confetti = [];
+  const colors = ["#FFD700", "#DAA520", "#B8860B", "#8B7500"];
+  for(let i=0;i<150;i++){
+    confetti.push({
+      x:Math.random()*confettiCanvas.width,
+      y:Math.random()*-confettiCanvas.height,
+      r:Math.random()*6+4,
+      d:Math.random()*Math.PI*2,
+      s:Math.random()*3+2,
+      color: colors[Math.floor(Math.random()*colors.length)]
+    });
+  }
+  requestAnimationFrame(drawConfetti);
+}
+function drawConfetti(){
+  ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+  confetti.forEach(p=>{
+    ctx.fillStyle=p.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+    p.y+=p.s; p.x+=Math.sin(p.d);
+  });
+  confetti=confetti.filter(p=>p.y<confettiCanvas.height+10);
+  if(confetti.length>0) requestAnimationFrame(drawConfetti);
+}
+
+// -------- Background flakes --------
+function createFlake(){
+  const flake = document.createElement("div");
+  flake.className="flake";
+  flake.innerHTML="✦";
+  flake.style.left=Math.random()*100+"vw";
+  flake.style.fontSize=(8+Math.random()*10)+"px";
+  flake.style.animationDuration=(8+Math.random()*6)+"s";
+
+  const colors = ["#FFD700", "#DAA520", "#B8860B", "#8B7500"];
+  flake.style.color = colors[Math.floor(Math.random()*colors.length)];
+
+  document.body.appendChild(flake);
+  setTimeout(()=>flake.remove(),14000);
+}
+setInterval(createFlake,800);
+</script>
+</body>
+</html>
